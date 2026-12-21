@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using XP.Util.Path;
+using XP.Util.Paths;
 
 namespace XP.Util.Win.Caching
 {

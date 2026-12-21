@@ -66,7 +66,7 @@ namespace XP.Util.Loger
                 try
                 {
                     string LogName = DateTime.Now.ToString("yyyyMMdd") + logname; //按天日志
-                    string Dir = XP.Util.Path.PathTools.GetRootPath() + "logs/";
+                    string Dir = XP.Util.Paths.PathTools.GetRootPath() + "logs/";
                     if (!System.IO.Directory.Exists(Dir))
                     {
                         System.IO.Directory.CreateDirectory(Dir);

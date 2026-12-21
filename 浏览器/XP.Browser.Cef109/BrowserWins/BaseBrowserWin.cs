@@ -1,4 +1,5 @@
 ﻿using CefSharp;
+using CefSharp.Core;
 using CefSharp.WinForms;
 using System;
 using System.Collections.Generic;
@@ -9,6 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using XP.Browser.Cef109.Bridges;
 using XP.Browser.Cef109.Filters;
 using XP.Browser.Cef109.Handlers;
 
@@ -19,6 +21,11 @@ namespace XP.Browser.Cef109.BrowserWins
     {
         public string Url { get; set; }
         protected ChromiumWebBrowser chromeBrowser;
+
+        public ChromiumWebBrowser Browser
+        {
+            get { return chromeBrowser; }
+        }
 
         protected TextBox txtAddress;
 
@@ -63,15 +70,52 @@ namespace XP.Browser.Cef109.BrowserWins
             base.OnShown(e);
             chromeBrowser.Focus();
         }
+        
+
+        protected WindowBridge _WB { get; set;}
+
 
 
         protected void InitializeBrowser()
         {
 
-            chromeBrowser = new ChromiumWebBrowser(Url)
+            var browserSettings = new BrowserSettings()
+            {
+                Javascript = CefState.Enabled, // 133版本的大小写不一样： JavaScript 
+                //Popups = CefState.Enabled  // 确保弹窗功能开启 // 109版本里面没有这个属性了
+            };
+
+            chromeBrowser = new ChromiumWebBrowser()
             {
                 Dock = DockStyle.Fill,
+                BrowserSettings = browserSettings
             };
+
+            // 1. 【关键】开启旧版绑定兼容，确保对象在页面加载时直接挂载到 window 上
+            chromeBrowser.JavascriptObjectRepository.Settings.LegacyBindingEnabled = true;
+            // 1. 禁用自动驼峰转换（保持 C# 原样命名）
+            chromeBrowser.JavascriptObjectRepository.NameConverter = null;
+            //// 注册时开启异步支持
+            if (_WB != null)
+            {
+                chromeBrowser.JavascriptObjectRepository.Register(
+                    "WindowBridge",
+                    _WB,
+                    isAsync: true, // 关键：开启异步
+                    options: BindingOptions.DefaultBinder
+                );
+                _WB.InitializeWindowStateListener(chromeBrowser);
+            }
+
+            chromeBrowser.Load(Url);
+
+            //chromeBrowser.JavascriptObjectRepository.Register(
+            //    "WindowBridge",
+            //    new WindowBridge(this),
+            //    isAsync: true, // 关键：开启异步
+            //    options: BindingOptions.DefaultBinder
+            //);
+
             //chromeBrowser.BrowserSettings.FileAccessFromFileUrls = CefState.Enabled;
             //chromeBrowser.BrowserSettings.UniversalAccessFromFileUrls = CefState.Enabled;
 
@@ -90,11 +134,14 @@ namespace XP.Browser.Cef109.BrowserWins
             chromeBrowser.TitleChanged += ChromeBrowser_TitleChanged;
             chromeBrowser.AddressChanged += (s, e) =>
             {
-                txtAddress.Invoke(new Action(() =>
+                if(null != txtAddress)
                 {
-                    if (!txtAddress.Focused)
-                        txtAddress.Text = e.Address;
-                }));
+                    txtAddress.Invoke(new Action(() =>
+                    {
+                        if (!txtAddress.Focused)
+                            txtAddress.Text = e.Address;
+                    }));
+                }
             };
             chromeBrowser.LoadingStateChanged += async (sender, args) =>
             {

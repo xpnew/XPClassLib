@@ -44,6 +44,29 @@ namespace XP.Browser.Cef109.Handlers
                     }));
                     return true;
                 }
+                // Ctrl+R 刷新
+                if (windowsKeyCode == (int)Keys.R &&
+                    modifiers.HasFlag(CefEventFlags.ControlDown))
+                {
+                    var control = browserControl as ChromiumWebBrowser;
+                    control?.Reload();
+                    return true;
+                }
+                // Ctrl+F5 强制刷新
+                if (windowsKeyCode == (int)Keys.F5 &&
+                    modifiers.HasFlag(CefEventFlags.ControlDown))
+                {
+                    var control = browserControl as ChromiumWebBrowser;
+                    control?.Reload(true);
+                    return true;
+                }
+                //F5 刷新
+                if (windowsKeyCode == (int)Keys.F5 )
+                {
+                    var control = browserControl as ChromiumWebBrowser;
+                    control?.Reload();
+                    return true;
+                }
 
                 // F12 打开开发者工具
                 if (windowsKeyCode == (int)Keys.F12)
