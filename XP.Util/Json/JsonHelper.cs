@@ -220,6 +220,22 @@ namespace XP.Util.Json
         #endregion
 
 
+        #region  对其它功能的包装
+
+
+        /// <summary>
+        /// 填充对象, 填充对象属性  输入的 JSON 字段可能远远小于对象本身的字段数量, 那么使用输入的JSON创建对象，在保存的时候就会丢失数据
+        /// </summary>
+        /// <param name="jsonInput"></param>
+        /// <param name="target"></param>
+
+        public static void PopulateObject(string jsonInput, object target)
+        {
+            Newtonsoft.Json.JsonConvert.PopulateObject(jsonInput, target);
+        }
+
+        #endregion
+
 
         /// <summary>
         /// 针对不特定的实体，反序列化成字典，不适用于数组类型
@@ -303,5 +319,11 @@ namespace XP.Util.Json
             return true;
         }
 
+        public static dynamic ToAnyObject(string jsonParams)
+        {
+            x.Say("传入参数： " + jsonParams.GetString());
+
+            return Newtonsoft.Json.JsonConvert.DeserializeObject(jsonParams);
+        }
     }
 }

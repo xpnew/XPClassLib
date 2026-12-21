@@ -1,8 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using XP.Comm.Attributes;
+using XP.Comm.Enums;
 
 namespace XP.Util
 {
@@ -548,6 +551,7 @@ namespace XP.Util
             {
                 throw new ArgumentException("T must be an enumerated type");
             }
+            // 等效于 t.ToString()
             return Enum.GetName(typeof(T), t);
         }
 
@@ -565,6 +569,65 @@ namespace XP.Util
             }
             return default(T);
 
+        }
+
+        /// <summary>
+        /// 枚举转换成列表
+        /// </summary>
+        /// <remarks>
+        /// 依赖 枚举字段别名特性 AlaisKeyAttribute
+        /// </remarks>
+        /// <typeparam name="T">指定枚举类型</typeparam>
+        /// <param name="isFilterNull">是否过滤无别名的枚举项</param>
+        /// <param name="enableDuplicate">是否允许重复项</param>
+        /// <returns></returns>
+        /// <exception cref="ArgumentException"></exception>
+        public static List<EnumFild2Item> EnumTransList<T>(bool isFilterNull =  true, bool enableDuplicate = false) where T : struct, IConvertible
+        {
+            if (!typeof(T).IsEnum)
+            {
+                throw new ArgumentException("T must be an enumerated type");
+            }
+            var resultList = new List<EnumFild2Item>();
+            Type enumType = typeof(T);
+            FieldInfo[] fields = enumType.GetFields();
+
+            foreach (FieldInfo field in fields)
+            {
+                if (field.FieldType == enumType)
+                {
+                    // 获取特性
+                    var aliasAttr = field.GetCustomAttribute<AlaisKeyAttribute>();
+
+                    if(isFilterNull  && null == aliasAttr) continue;
+
+                    // 防止 Default 和 Timer 值同为 0 导致列表中出现重复项
+                    int enumValue = (int)field.GetValue(null);
+                    bool isDuplicate = resultList.Exists(x => x.Value == enumValue);
+                    // 判断方法1： 如果存在重复项，则跳过
+                    if(isDuplicate && !enableDuplicate) { continue; }
+                    resultList.Add(new EnumFild2Item
+                    {
+                        Value = enumValue,
+                        Name = field.Name,
+                        DisplayText = aliasAttr?.AliasName ?? "无(" + field.Name + ")"
+                    });
+
+
+                    // 判断方法2： 如果不存在重复项，则添加
+                    //if (!isDuplicate || enableDuplicate)
+                    //{
+                    //    resultList.Add(new EnumFild2Item
+                    //    {
+                    //        Value = enumValue,
+                    //        Name = field.Name,
+                    //        DisplayText = aliasAttr.AliasName // 使用你的 AliasName 字段
+                    //    });
+                    //}
+                }
+            }
+
+            return resultList;
         }
 
         #endregion

@@ -165,6 +165,54 @@ namespace XP.Util.Configs
             }
         }
 
+        public List<XElement> GetList(string groupName)
+        {
+            if (String.IsNullOrEmpty(groupName))
+                return null;
+            if (null == LinqCache)
+            {
+                return null;
+            }
+            var groups = from s in LinqCache.Root.Descendants(NameOfEntryGroup)
+
+                         select s;
+
+            if (groups.Any())
+            {
+                var find = from item in groups.First().Descendants(groupName)
+                           select item;
+
+                if (find.Any())
+                {
+                    return find.Elements().ToList();
+                }
+            }
+
+            return null;
+        }
+
+
+        #region 获取基本配置
+
+
+        private bool? _EnableDebug = false;
+        public bool EnableDebug
+        {
+            get
+            {
+                if (_EnableDebug.HasValue)
+                {
+                    return _EnableDebug.Value;
+                }
+#if DEBUG
+                _EnableDebug = true;
+                return _EnableDebug.Value;
+#endif
+                _EnableDebug = GetBool("EnableDebug");
+                return _EnableDebug.Value;
+
+            }
+        }
 
         /// <summary>
         /// 根据名称获取一个设置项
@@ -304,6 +352,72 @@ namespace XP.Util.Configs
         }
 
 
+#endregion
+
+        #region 多项/多行数据
+
+        /// <summary>
+        /// 获取一组名称重复数据项
+        /// </summary>
+        /// <remarks>
+        /// 普通的配置是单项的，重复的数据只选一个。
+        /// 这个是同一数据项当中包含多个值，数据放置在MultiItems（跟SiteSet并列同级）
+        /// 支持根据单一属性过滤：方便多套配置之间灵活切换
+        /// 同时支持一对标签当中包含的值文本，也支持value属性的值（这样更灵活）
+        /// </remarks>
+        /// <param name="setName"></param>
+        /// <param name="whereAttrName"></param>
+        /// <param name="attrValue"></param>
+        /// <returns></returns>
+        public List<string> GetMultiItems(string setName, string whereAttrName = null, string attrValue = null)
+        {
+            string BigSettingName = "MultiItems";
+            List<string> Result = new List<string>();
+            if (String.IsNullOrEmpty(setName))
+                return Result;
+            if (null == LinqCache)
+            {
+                return Result;
+            }
+            var BigSetting = from s in LinqCache.Root.Descendants(BigSettingName)
+                             select s;
+
+            if (BigSetting.Any())
+            {
+                var find = from item in BigSetting.First().Descendants(setName)
+                           select item;
+                if (null != whereAttrName && null != attrValue)
+                {
+                    find = find.Where(f => f.HasAttributes && null != f.Attribute(whereAttrName) && f.Attribute(whereAttrName).Value.Equals(attrValue));
+                }
+                if (find.Any())
+                {
+                    //成对标签包含的文本优先
+                    var items = find.Descendants("item");
+                    foreach (var it in items)
+                    {
+                        string val = it.Value;
+                        //同时支持一对标签当中包含的值文本，也支持value属性值
+                        if (null == val || 0 == val.Trim().Length)
+                        {
+                            val = it.Attribute("value").Value;
+                        }
+                        if (String.IsNullOrWhiteSpace(val))
+                        {
+                            continue;
+                        }
+                        Result.Add(val);
+                    }
+                }
+            }
+            return Result;
+        }
+
+        #endregion
+
+
+        #region 高级模板功能（未实现）
+
         /// <summary>
         /// 获取模板文本
         /// </summary>
@@ -347,31 +461,7 @@ namespace XP.Util.Configs
 
         //}
 
-        public List<XElement> GetList(string groupName)
-        {
-            if (String.IsNullOrEmpty(groupName))
-                return null;
-            if (null == LinqCache)
-            {
-                return null;
-            }
-            var groups = from s in LinqCache.Root.Descendants(NameOfEntryGroup)
-                    
-                          select s;
-
-            if (groups.Any())
-            {
-                var find = from item in groups.First().Descendants(groupName)
-                           select item;
-
-                if (find.Any())
-                {
-                    return find.Elements().ToList();
-                }
-            }
-
-            return null;
-        }
+        #endregion
 
         #region 分组模板
         /// <summary>
@@ -404,52 +494,77 @@ namespace XP.Util.Configs
 
         #region 分组设置
 
+        private object _GroupDictLocker = new object();
+
         protected void _InitKeyGroupDict()
         {
-            lock (CacheName)
+            lock (_GroupDictLocker)
             {
-                if (_HasLoadKeyGroup) { return; }
+                if (_HasLoadKeyGroup)
+                {
+                    return;
+                }
                 _HasLoadKeyGroup = true;
-            }
-            _KeyGroupDict = new Dictionary<string, Dictionary<string, string>>();
-            var kg = from s in LinqCache.Root.Descendants("KeyGroup")
-                     select s;
-            if (!kg.Any())
-            {
-                return;
+
+                _KeyGroupDict = null;
+
+                _KeyGroupDict = new Dictionary<string, Dictionary<string, string>>();
+                x.Say("字典： " + _KeyGroupDict.Count);
+                var kg = from s in LinqCache.Root.Descendants("KeyGroup")
+                         select s;
+                if (!kg.Any())
+                {
+                    return;
+                }
+
+                try
+                {
+                    foreach (var Group in kg.First().Descendants())
+                    {
+                        string GroupKey = Group.Name.LocalName;
+                        Dictionary<string, string> Dict = new Dictionary<string, string>();
+
+                        var coll = from s in Group.Descendants("add")
+                                   select s;
+                        if (!coll.Any())
+                        {
+                            continue;
+                        }
+                        foreach (var sub in coll)
+                        {
+                            if (null == sub.Attribute("name"))
+                            {
+                                continue;
+                            }
+                            string SetKey = sub.Attribute("name").Value;
+                            if (0 == SetKey.Length)
+                            {
+                                continue;
+                            }
+                            string SetValue = null;
+                            if (null != sub.Attribute("value"))
+                            {
+                                SetValue = sub.Attribute("value").Value;
+                            }
+                            if (Dict.ContainsKey(SetKey)) { continue; }
+                            Dict.Add(SetKey, SetValue);
+                        }
+
+                        if (_KeyGroupDict.ContainsKey(GroupKey))
+                        {
+                            _KeyGroupDict[GroupKey] = Dict;
+                            continue;
+                        }
+                        _KeyGroupDict.Add(GroupKey, Dict);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    x.Say("" + ex);
+                }
+
             }
 
-            foreach (var Group in kg.First().Descendants())
-            {
-                string GroupKey = Group.Name.LocalName;
-                Dictionary<string, string> Dict = new Dictionary<string, string>();
-
-                var coll = from s in Group.Descendants("add")
-                           select s;
-                if (!coll.Any())
-                {
-                    continue;
-                }
-                foreach (var sub in coll)
-                {
-                    if (null == sub.Attribute("name"))
-                    {
-                        continue;
-                    }
-                    string SetKey = sub.Attribute("name").Value;
-                    if (0 == SetKey.Length)
-                    {
-                        continue;
-                    }
-                    string SetValue = null;
-                    if (null != sub.Attribute("value"))
-                    {
-                        SetValue = sub.Attribute("value").Value;
-                    }
-                    Dict.Add(SetKey, SetValue);
-                }
-                _KeyGroupDict.Add(GroupKey, Dict);
-            }
         }
 
         public bool ExistGroup(string groupName)

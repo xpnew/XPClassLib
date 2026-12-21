@@ -107,6 +107,8 @@
     <Compile Include="Http\HttpTool.cs" />
     <Compile Include="Http\HttpUtility.cs" />
     <Compile Include="InstanceBuilder.cs" />
+    <Compile Include="Json\DynamicAnalyze.cs" />
+    <Compile Include="Json\DynamicExtensions.cs" />
     <Compile Include="Json\DynamicTools.cs" />
     <Compile Include="Json\JComment\JCommentContractResolver.cs" />
     <Compile Include="Json\JComment\JCommentEntityAttribute.cs" />
@@ -114,6 +116,7 @@
     <Compile Include="Json\JComment\JCommentTypeCache.cs" />
     <Compile Include="Json\JComment\JCommentTypeCacheItem.cs" />
     <Compile Include="Json\JComment\JsonCommentAttribute.cs" />
+    <Compile Include="Json\JObjectExtensions.cs" />
     <Compile Include="Json\JsonDiscern.cs" />
     <Compile Include="Json\JsonHelper.cs" />
     <Compile Include="Json\JsonHelperVSComment.cs" />
