@@ -11,90 +11,148 @@ using System.Windows.Forms;
 
 namespace XP.Win.Components
 {
+
     /// <summary>
-    /// 滑动开关控件
+    /// 滑动开关控件（Layer UI 风格）
+    /// 轨道为圆角矩形，文字显示在滑块与轨道边缘之间，整个控件可点击切换。
     /// </summary>
-    /// <remarks>
-    /// 作    者：Administrator
-    /// 创建时间：2026/12/21 11:57:36	
-    /// 
-    /// </remarks>
     public class ToggleSwitch : CheckBox
     {
-        #region 字段和属性
+        #region 私有字段
 
+        /// <summary>动画定时器</summary>
         private Timer _animTimer;
-        private float _thumbPosition = 0f;  // 滑块位置 0~1
+
+        /// <summary>滑块当前位置，0=最左（关闭），1=最右（开启）</summary>
+        private float _thumbPosition = 0f;
+
+        /// <summary>动画是否正在进行中</summary>
         private bool _animating = false;
 
-        /// <summary>
-        /// 开启时的颜色
-        /// </summary>
+        #endregion
+
+        #region 外观属性
+
+        /// <summary>轨道宽度（像素），不含文字区域</summary>
+        [Category("外观"), Description("轨道宽度（像素）"), DefaultValue(60)]
+        public int TrackWidth { get; set; } = 60;
+
+        /// <summary>轨道高度（像素），滑块大小自动根据此值计算</summary>
+        [Category("外观"), Description("轨道高度（像素）"), DefaultValue(30)]
+        public int TrackHeight { get; set; } = 30;
+
+        /// <summary>开启时的轨道颜色</summary>
         [Category("外观"), Description("开启时的轨道颜色")]
         public Color OnColor { get; set; } = Color.FromArgb(94, 148, 255);
 
-        /// <summary>
-        /// 关闭时的颜色
-        /// </summary>
+        /// <summary>关闭时的轨道颜色</summary>
         [Category("外观"), Description("关闭时的轨道颜色")]
         public Color OffColor { get; set; } = Color.FromArgb(155, 155, 155);
 
-        /// <summary>
-        /// 滑块颜色
-        /// </summary>
+        /// <summary>滑块颜色</summary>
         [Category("外观"), Description("滑块颜色")]
         public Color ThumbColor { get; set; } = Color.White;
 
-        /// <summary>
-        /// 是否显示文字
-        /// </summary>
-        [Category("外观"), Description("是否在开关旁显示文字")]
-        public bool ShowText { get; set; } = false;
+        /// <summary>开启时显示的文字</summary>
+        [Category("外观"), Description("开启时显示的文字")]
+        public string OnText { get; set; } = "开启";
 
-        /// <summary>
-        /// 动画速度（毫秒/帧）
-        /// </summary>
-        [Category("行为"), Description("动画帧间隔，越小越快")]
+        /// <summary>关闭时显示的文字</summary>
+        [Category("外观"), Description("关闭时显示的文字")]
+        public string OffText { get; set; } = "关闭";
+
+        /// <summary>轨道内文字颜色</summary>
+        [Category("外观"), Description("轨道内文字颜色")]
+        public Color TextColor { get; set; } = Color.White;
+
+        /// <summary>轨道内文字字体，为 null 时使用控件字体</summary>
+        [Category("外观"), Description("轨道内文字字体，为 null 时使用控件字体")]
+        public Font TextFont { get; set; } = null;
+
+        /// <summary>圆角半径，-1 表示自动取高度的一半（全圆角）</summary>
+        [Category("外观"), Description("圆角半径，-1表示自动（高度的一半）"), DefaultValue(-1)]
+        public int CornerRadius { get; set; } = -1;
+
+        #endregion
+
+        #region 行为属性
+
+        /// <summary>动画帧间隔（毫秒），越小动画越快</summary>
+        [Category("行为"), Description("动画帧间隔（毫秒），越小动画越快"), DefaultValue(15)]
         public int AnimationSpeed { get; set; } = 15;
 
         #endregion
 
         #region 构造函数
 
+        /// <summary>
+        /// 初始化 ToggleSwitch 控件
+        /// </summary>
         public ToggleSwitch()
         {
-            this.Appearance = Appearance.Button;
-            this.FlatStyle = FlatStyle.Flat;
-            this.FlatAppearance.BorderSize = 0;
-            this.Size = new Size(56, 26);
-            this.Cursor = Cursors.Hand;
-            this.TextAlign = ContentAlignment.MiddleCenter;
-
-            // 开启双缓冲
-            this.SetStyle(ControlStyles.OptimizedDoubleBuffer |
+            // 开启自绘，完全接管绘制逻辑，阻止基类绘制任何内容
+            this.SetStyle(ControlStyles.UserPaint |
+                          ControlStyles.OptimizedDoubleBuffer |
                           ControlStyles.AllPaintingInWmPaint |
-                          ControlStyles.UserPaint |
-                          ControlStyles.ResizeRedraw, true);
+                          ControlStyles.ResizeRedraw |
+                          ControlStyles.SupportsTransparentBackColor, true);
+
+            // 使用 Normal 外观，避免 Button 样式的干扰
+            this.Appearance = Appearance.Normal;
+
+            // 清空基类文字，彻底防止基类绘制残留文字
+            this.Text = "";
+
+            // 初始尺寸由 TrackWidth 和 TrackHeight 决定
+            this.Size = new Size(TrackWidth, TrackHeight);
+            this.Cursor = Cursors.Hand;
+            this.BackColor = Color.Transparent;
 
             // 初始化动画定时器
             _animTimer = new Timer();
             _animTimer.Interval = AnimationSpeed;
             _animTimer.Tick += AnimTimer_Tick;
 
-            // 初始滑块位置
+            // 根据初始 Checked 状态设置滑块位置
             _thumbPosition = this.Checked ? 1f : 0f;
+        }
+
+        #endregion
+
+        #region 尺寸与布局
+
+        /// <summary>
+        /// 根据 TrackWidth 和 TrackHeight 属性自动计算控件首选尺寸
+        /// </summary>
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            return new Size(TrackWidth, TrackHeight);
+        }
+
+        /// <summary>
+        /// TrackWidth 或 TrackHeight 变化时自动调整控件尺寸
+        /// </summary>
+        private void ApplySize()
+        {
+            this.Size = new Size(TrackWidth, TrackHeight);
         }
 
         #endregion
 
         #region 动画逻辑
 
+        /// <summary>
+        /// Checked 状态变化时启动滑块动画
+        /// </summary>
         protected override void OnCheckedChanged(EventArgs e)
         {
             base.OnCheckedChanged(e);
             StartAnimation();
         }
 
+        /// <summary>
+        /// 启动动画定时器
+        /// </summary>
         private void StartAnimation()
         {
             if (_animating) return;
@@ -102,10 +160,13 @@ namespace XP.Win.Components
             _animTimer.Start();
         }
 
+        /// <summary>
+        /// 动画定时器回调，每帧推进滑块位置
+        /// </summary>
         private void AnimTimer_Tick(object sender, EventArgs e)
         {
             float target = this.Checked ? 1f : 0f;
-            float step = 0.1f;  // 每帧移动10%
+            float step = 0.08f;  // 每帧移动 8%
 
             if (this.Checked)
             {
@@ -135,55 +196,110 @@ namespace XP.Win.Components
 
         #region 绘制
 
+        /// <summary>
+        /// 完全自绘：背景 → 轨道 → 文字 → 滑块
+        /// 不调用 base.OnPaint，彻底阻止基类绘制
+        /// </summary>
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            int trackHeight = this.Height - 6;
-            int trackWidth = this.Width - 2;
-            int thumbRadius = trackHeight / 2 - 2;
-            int thumbDiameter = thumbRadius * 2;
+            // ===== 1. 填充背景 =====
+            var bgColor = this.BackColor == Color.Transparent
+                ? (this.Parent?.BackColor ?? SystemColors.Control)
+                : this.BackColor;
+            using (var bgBrush = new SolidBrush(bgColor))
+            {
+                g.FillRectangle(bgBrush, this.ClientRectangle);
+            }
 
-            // 轨道圆角矩形
-            var trackRect = new Rectangle(1, 3, trackWidth, trackHeight);
+            // ===== 2. 计算轨道和滑块尺寸 =====
+            // 轨道四周留 2px 边距
+            int trackX = 2;
+            int trackY = 2;
+            int trackW = this.Width - 4;
+            int trackH = this.Height - 4;
+            int cornerRadius = CornerRadius >= 0 ? CornerRadius : trackH / 2;
 
-            // 根据动画进度混合颜色
+            // 滑块直径 = 轨道高度 - 4px（上下各留 2px）
+            int thumbSize = trackH - 4;
+
+            // ===== 3. 画轨道（圆角矩形）=====
             Color trackColor = BlendColor(OffColor, OnColor, _thumbPosition);
-
+            using (var trackPath = CreateRoundedRect(trackX, trackY, trackW, trackH, cornerRadius))
             using (var trackBrush = new SolidBrush(trackColor))
             {
-                g.FillEllipse(trackBrush, trackRect);
+                g.FillPath(trackBrush, trackPath);
             }
 
-            // 滑块位置（带动画）
-            int thumbX = (int)(1 + thumbRadius + (_thumbPosition * (trackWidth - thumbDiameter - 2)));
-            int thumbY = 3 + thumbRadius;
+            // ===== 4. 画滑块位置（先算，文字需要用到）=====
+            int thumbX = GetThumbX(trackX, trackW, thumbSize, _thumbPosition);
+            int thumbY = trackY + (trackH - thumbSize) / 2;
 
-            var thumbRect = new Rectangle(thumbX - thumbRadius, thumbY - thumbRadius,
-                                           thumbDiameter, thumbDiameter);
+            // ===== 5. 画轨道内文字（在滑块另一侧）=====
+            string displayText = this.Checked ? OnText : OffText;
+            if (!string.IsNullOrEmpty(displayText))
+            {
+                Rectangle textRect;
+                if (this.Checked)
+                {
+                    // 开启：滑块在右，文字在左
+                    textRect = new Rectangle(trackX + 6, trackY, thumbX - trackX - 8, trackH);
+                }
+                else
+                {
+                    // 关闭：滑块在左，文字在右
+                    textRect = new Rectangle(thumbX + thumbSize + 2, trackY,
+                                              trackX + trackW - thumbX - thumbSize - 8, trackH);
+                }
 
+                if (textRect.Width > 8)  // 空间足够才画
+                {
+                    Font font = TextFont ?? this.Font;
+                    TextRenderer.DrawText(g, displayText, font, textRect, TextColor,
+                                          TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
+            }
+
+            // ===== 6. 画滑块（最后画，覆盖在文字之上）=====
+            using (var thumbPath = CreateRoundedRect(thumbX, thumbY, thumbSize, thumbSize, thumbSize / 2))
             using (var thumbBrush = new SolidBrush(ThumbColor))
             {
-                g.FillEllipse(thumbBrush, thumbRect);
-            }
-
-            // 显示文字（可选）
-            if (ShowText && !string.IsNullOrEmpty(this.Text))
-            {
-                using (var textBrush = new SolidBrush(this.ForeColor))
-                {
-                    var textRect = new Rectangle(this.Width + 5, 0,
-                                                  TextRenderer.MeasureText(this.Text, this.Font).Width + 10,
-                                                  this.Height);
-                    TextRenderer.DrawText(g, this.Text, this.Font, textRect, this.ForeColor,
-                                          TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-                }
+                g.FillPath(thumbBrush, thumbPath);
             }
         }
 
         /// <summary>
-        /// 颜色混合
+        /// 根据动画进度计算滑块左上角 X 坐标
+        /// </summary>
+        private int GetThumbX(int trackX, int trackWidth, int thumbSize, float position)
+        {
+            int startX = trackX + 2;
+            int endX = trackX + trackWidth - thumbSize - 2;
+            return (int)(startX + position * (endX - startX));
+        }
+
+        /// <summary>
+        /// 创建圆角矩形路径
+        /// </summary>
+        private GraphicsPath CreateRoundedRect(int x, int y, int width, int height, int radius)
+        {
+            var path = new GraphicsPath();
+            int diameter = radius * 2;
+
+            path.AddArc(x, y, diameter, diameter, 180, 90);
+            path.AddArc(x + width - diameter, y, diameter, diameter, 270, 90);
+            path.AddArc(x + width - diameter, y + height - diameter, diameter, diameter, 0, 90);
+            path.AddArc(x, y + height - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+
+            return path;
+        }
+
+        /// <summary>
+        /// 两个颜色之间按 factor（0~1）线性混合
         /// </summary>
         private Color BlendColor(Color from, Color to, float factor)
         {
@@ -195,8 +311,11 @@ namespace XP.Win.Components
 
         #endregion
 
-        #region 释放
+        #region 资源释放
 
+        /// <summary>
+        /// 释放动画定时器资源
+        /// </summary>
         protected override void Dispose(bool disposing)
         {
             if (disposing)

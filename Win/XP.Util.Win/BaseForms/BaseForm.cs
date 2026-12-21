@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using XP.Comm;
+using XP.Comm.Task;
 using XP.Util.Win.BaseForms;
 
 namespace XP.Util.Win
@@ -29,6 +31,8 @@ namespace XP.Util.Win
         public FormResultDef FormResult { get; set; } = FormResultDef.Default;
 
 
-        
+        public CommMsg Msg { get; set; } = new CommMsg();
+
+
     }
 }

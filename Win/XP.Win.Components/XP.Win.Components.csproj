@@ -35,6 +35,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Design" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml.Linq" />
@@ -51,6 +52,9 @@
       <DependentUpon>DetailForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Framework\System\Runtime\InteropServices\NTUser32.cs" />
+    <Compile Include="LayerSwitch.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="LogListBox.cs">
       <SubType>Component</SubType>
     </Compile>
