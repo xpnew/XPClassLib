@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Linq;
-using XP.Util.Path;
+using XP.Util.Paths;
 
 namespace XP.Util.TextFile
 {
