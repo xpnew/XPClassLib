@@ -87,6 +87,7 @@
     <Compile Include="Configs\GenConf.cs" />
     <Compile Include="Configs\GroupToList.cs" />
     <Compile Include="Configs\KeyGroupReader.cs" />
+    <Compile Include="Debug\DebugHelper.cs" />
     <Compile Include="Debug\DebugLevel.cs" />
     <Compile Include="Debug\DebugMsg.cs" />
     <Compile Include="Debug\DebugMsgEventArgs.cs" />
